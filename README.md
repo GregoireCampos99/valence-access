@@ -14,7 +14,7 @@ The bundled city.graphml.gz comes from [Valence Fresh](https://github.com/Gregoi
 
 Run `python -m http.server 8101 --bind 127.0.0.1` from this checkout and open http://127.0.0.1:8101/.
 
-The static dashboard uses Leaflet from unpkg and CARTO basemap tiles, so the browser needs internet. No paid API or LLM is required. Serve only index.html, districts.js, data.json, census.geojson, equity.json and transit.json if hosting publicly.
+The static dashboard uses Leaflet from unpkg and OpenStreetMap basemap tiles, so the browser needs internet. No paid API or LLM is required. Serve only index.html, districts.js, data.json, census.geojson, equity.json and transit.json if hosting publicly.
 
 ## Rebuild and test
 

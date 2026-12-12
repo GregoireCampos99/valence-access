@@ -40,7 +40,7 @@ button:hover,button:focus-visible{background:#edf6ef;border-color:#00776a}
 <script src="districts.js"></script>
 <script>
 const map=L.map('map').setView([44.925,4.91],12)
-L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors · © CARTO',maxZoom:19}).addTo(map)
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',maxZoom:19}).addTo(map)
 const layer=L.layerGroup().addTo(map)
 const el=id=>document.getElementById(id)
 function tip(text){const span=document.createElement('span');span.textContent=text;return span}
