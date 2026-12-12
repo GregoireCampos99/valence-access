@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict')
+const {districtStats}=require('./districts')
+const census=JSON.parse(require('node:fs').readFileSync('census.geojson'))
+const samples=require('./equity.json')
+const s=districtStats(census,samples,'12','supermarket',15)
+assert.equal(s.ranked.length,23)
+assert.equal(s.ranked[0].name,'Chamberlière')
+assert.equal(s.city.percent.toFixed(1),'88.7')
+assert.equal((s.higher.percent-s.lower.percent).toFixed(1),'-16.7')
+const sample={a:[{walk:{school:5}}],b:[{walk:{school:6}}]}
+const features=['a','b'].map((code,i)=>({properties:{code,population:i?3:1,active:1,unemployed:0}}))
+assert.equal(districtStats({features},sample,'walk','school',5).city.percent,25)

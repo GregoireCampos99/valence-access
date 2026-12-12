@@ -80,7 +80,7 @@ def direct(journeys, access, egress, start):
     return best
 
 
-def build(path):
+def build(path, sample=None):
     data = json.loads(Path('data.json').read_text())
     graph = nx.DiGraph(nx.read_graphml('city.graphml.gz'))
     for _, _, edge in graph.edges(data=True):
@@ -92,6 +92,8 @@ def build(path):
         gap, idx = tree.query(PROJECT.transform(*coords[::-1]))
         return nodes[idx], gap
 
+    if sample:
+        data['origins'] = sample(graph)
     with ZipFile(path) as feed:
         stops, journeys = timetable(feed, snap)
     egress = defaultdict(dict)
@@ -102,6 +104,10 @@ def build(path):
                 n, gap = snap(pt)
                 targets[n] = min(gap, targets.get(n, float('inf')))
         dist = nearest(graph, targets)
+        if sample:
+            for pt, _, walking in data['origins']:
+                n, gap = snap(pt)
+                walking[kind] = round((dist[n] + gap) / 80, 2)
         for sid, (n, gap, _) in stops.items():
             if n in dist and dist[n] + gap <= 1200:
                 egress[sid][kind] = (dist[n] + gap) / SPEED

@@ -9,26 +9,42 @@ h1{font: bold 38px Georgia;margin:14px 0}p{font-size:15px}select{width:100%;padd
 [hidden]{display:none!important}label,small{font-size:13px;display:block}strong{font-size:34px;display:block}section{border-radius:14px;padding:15px 20px;background:#123e3e;color:white;margin:12px 0 20px}
 i{display:inline-block;width:11px;height:11px;margin-right:9px;border-radius:50%}footer{color:#526565;font-size:12px;margin-top:26px}a{color:inherit}
 @media(max-width:700px){body{display:flex;flex-direction:column}aside{padding:16px;height:48dvh}#map{height:52dvh}h1{font-size:28px;margin:3px 0}}
+button{font:inherit;cursor:pointer;color:inherit;border:1px solid #d1dfdd;border-radius:8px;background:white;padding:9px;text-align:left}
+button:hover,button:focus-visible{background:#edf6ef;border-color:#00776a}
+#ranking{display:grid;gap:6px;font-size:14px;margin:10px 0}
+#ranking small{font-size:12px;color:#455e62}
+#ranking button{border-left:5px solid var(--accent,#168573)}
+#ranking button.selected{background:#def3eb}
+[hidden]{display:none!important}
 </style>
 <aside><header>DRÔME &nbsp; / &nbsp; OBSERVATOIRE LOCAL</header><h1>Valence Access</h1>
 <p>Quel service peut-on rejoindre depuis les zones résidentielles ?</p>
+<label>Analyse<select id="view"><option value="points">Points résidentiels</option><option value="districts">Quartiers · population INSEE</option></select></label>
 <label>Déplacement<select id="mode"><option value="bus">Marche + bus direct ou marche seule</option><option value="walk">Marche seule</option></select></label>
 <label id="schedule">Lundi 14 décembre 2026 · départ<select id="hour"><option value="8">08 h 00</option><option value="12" selected>12 h 00</option><option value="17">17 h 00</option></select></label>
 <label>Service<select id="kind"><option value="pharmacy">Pharmacie</option><option value="school">Établissement scolaire</option><option value="supermarket" selected>Supermarché</option></select></label>
 <label>Durée maximale<select id="time"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30" selected>30 minutes</option></select></label>
 <section aria-live="polite" id="result"></section>
-<small><i style="background:#068674"></i>Dans le délai à pied<br><i style="background:#c95130"></i>Au-delà du délai<br><i style="background:#7547b4"></i>Dans le délai grâce au bus<br><i style="background:#243460"></i>Service cartographié</small>
+<div id="districts" hidden>
+<small><i style="background:#c95335"></i>&lt; 50 % · <i style="background:#bf881c"></i>50 à &lt; 80 % · <i style="background:#007b6c"></i>≥ 80 %</small>
+<p id="comparison"></p>
+<small>INSEE RP 2023 · Chômage des actifs de 15 à 64 ans. Comparaison entre territoires, sans lien causal. Chaque maille de rue échantillonnée reçoit le même poids dans son IRIS. Desserte estimée en 2026.</small>
+<h3>Zones les moins desservies</h3>
+<small>Gris : moins de 5 points, hors classement. Les IRIS de moins de 100 actifs sont exclus de la comparaison sociale. Zones sans population laissées en blanc.</small>
+<div id="ranking"></div></div>
+<div id="points"><small><i style="background:#068674"></i>Dans le délai à pied<br><i style="background:#c95130"></i>Au-delà du délai<br><i style="background:#7547b4"></i>Dans le délai grâce au bus<br><i style="background:#243460"></i>Service cartographié</small>
 <p>Horaires théoriques Citéa · Valence Romans Mobilités. Attente incluse, sans correspondance. Survolez un point pour comparer les temps.</p><p>Un point par zone résidentielle. Estimations à 4,8 km/h, sans pondération par population. Les services hors commune sont exclus.</p>
-<footer>Prototype indépendant · 12 décembre 2026<br>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ODbL</footer></aside>
+</div><footer>Prototype indépendant · 12 décembre 2026<br>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ODbL</footer></aside>
 <div id="map" aria-label="Carte de Valence"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="districts.js"></script>
 <script>
 const map=L.map('map').setView([44.925,4.91],12)
 L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors · © CARTO',maxZoom:19}).addTo(map)
 const layer=L.layerGroup().addTo(map)
 const el=id=>document.getElementById(id)
 function tip(text){const span=document.createElement('span');span.textContent=text;return span}
-Promise.all(['data.json','transit.json'].map(url=>fetch(url).then(r=>r.json()))).then(([data,transit])=>{
+Promise.all(['data.json','transit.json','census.geojson','equity.json'].map(url=>fetch(url).then(r=>r.json()))).then(([data,transit,census,samples])=>{
 
   function draw(){
     layer.clearLayers()
@@ -36,6 +52,10 @@ Promise.all(['data.json','transit.json'].map(url=>fetch(url).then(r=>r.json())))
     const bus=el('mode').value==='bus'
     el('schedule').hidden=!bus
     el('hour').disabled=!bus
+    const byDistrict=el('view').value==='districts'
+    el('points').hidden=byDistrict
+    el('districts').hidden=!byDistrict
+    if(byDistrict)return drawDistricts(census,samples,bus?el('hour').value:'walk',k,limit)
     const options=transit.options[el('hour').value]
     let count=0, gained=0, faster=0
     for(const [pt,name,times] of data.origins){
@@ -64,6 +84,7 @@ Promise.all(['data.json','transit.json'].map(url=>fetch(url).then(r=>r.json())))
     if(bus)el('result').innerHTML+='<small>+'+gained+' grâce au bus · Bus plus rapide pour '+faster+' points</small>'
   }
   document.querySelectorAll('select').forEach(s=>s.onchange=draw)
+  el('view').onchange=()=>{map.setView([44.925,4.91],12);draw()}
   draw()
 }).catch(()=>el('result').textContent='Données indisponibles. Lancez le serveur local.')
 </script></html>
