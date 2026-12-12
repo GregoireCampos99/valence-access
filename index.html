@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Valence Access</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui;color:#193536;display:grid;grid-template-columns:360px 1fr;background:#fafaf6}
+aside{padding:32px;overflow:auto}aside,#map{height:100dvh}header{font-size:11px;font-weight:750;letter-spacing:2px;color:#057567}
+h1{font: bold 38px Georgia;margin:14px 0}p{font-size:15px}select{width:100%;padding:12px;font:inherit;background:white;border:1px solid #a3b5b2;border-radius:9px;margin:4px 0 15px}
+label,small{font-size:13px;display:block}strong{font-size:34px;display:block}section{border-radius:14px;padding:15px 20px;background:#123e3e;color:white;margin:12px 0 20px}
+i{display:inline-block;width:11px;height:11px;margin-right:9px;border-radius:50%}footer{color:#526565;font-size:12px;margin-top:26px}a{color:inherit}
+@media(max-width:700px){body{display:flex;flex-direction:column}aside{padding:16px;height:48dvh}#map{height:52dvh}h1{font-size:28px;margin:3px 0}}
+</style>
+<aside><header>DRÔME &nbsp; / &nbsp; OBSERVATOIRE LOCAL</header><h1>Valence Access</h1>
+<p>Quel service peut-on rejoindre à pied depuis les zones résidentielles ?</p>
+<label>Service<select id="kind"><option value="pharmacy">Pharmacie</option><option value="school">Établissement scolaire</option><option value="supermarket">Supermarché</option></select></label>
+<label>Temps de marche<select id="time"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15" selected>15 minutes</option><option value="30">30 minutes</option></select></label>
+<section aria-live="polite" id="result"></section>
+<small><i style="background:#068674"></i>Dans le délai<br><i style="background:#c95130"></i>Au-delà du délai<br><i style="background:#243460"></i>Service cartographié</small>
+<p>Un point par zone résidentielle. Estimations à 4,8 km/h, sans pondération par population. Les services hors commune sont exclus.</p>
+<footer>Prototype indépendant · 12 décembre 2026<br>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ODbL</footer></aside>
+<div id="map" aria-label="Carte de Valence"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map=L.map('map').setView([44.925,4.91],12)
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors · © CARTO',maxZoom:19}).addTo(map)
+const layer=L.layerGroup().addTo(map)
+const el=id=>document.getElementById(id)
+function tip(text){const span=document.createElement('span');span.textContent=text;return span}
+fetch('data.json').then(r=>r.json()).then(data=>{
+
+  function draw(){
+    layer.clearLayers()
+    const k=el('kind').value, limit=Number(el('time').value)
+    let count=0
+    for(const [pt,name,times] of data.origins){
+      const t=times[k], ok=t!==null && t<=limit
+      if(ok)count++
+      const color=t===null?'#999':ok?'#068674':'#c95130'
+      L.circleMarker(pt,{radius:7,fillColor:color,fillOpacity:.9,color:'white',weight:1.5})
+       .bindTooltip(tip(name+' · '+(t===null?'Indisponible':t.toFixed(1)+' min'))).addTo(layer)
+    }
+    for(const [kind,pt,name] of data.facilities){
+      if(kind===k)L.circleMarker(pt,{radius:4,color:'#243460',fillOpacity:1})
+        .bindTooltip(tip(name||el('kind').selectedOptions[0].text)).addTo(layer)
+    }
+    el('result').innerHTML='<strong>'+count+' / '+data.origins.length+'</strong>points à '+limit+' min ou moins'
+  }
+  document.querySelectorAll('select').forEach(s=>s.onchange=draw)
+  draw()
+}).catch(()=>el('result').textContent='Données indisponibles. Lancez le serveur local.')
+</script></html>
