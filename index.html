@@ -16,10 +16,18 @@ button:hover,button:focus-visible{background:#edf6ef;border-color:#00776a}
 #ranking button{border-left:5px solid var(--accent,#168573)}
 #ranking button.selected{background:#def3eb}
 [hidden]{display:none!important}
-</style>
+#vehicles{display:grid;gap:7px}#find{width:100%;font:inherit;padding:10px;border:1px solid #ccd2da;border-radius:8px;margin:6px 0 12px}
+ #vehicles small{color:#516273;margin-top:4px}.leaflet-popup-content button{display:block;width:100%;margin:5px 0}
+ </style>
 <aside><header>DRÔME &nbsp; / &nbsp; OBSERVATOIRE LOCAL</header><h1>Valence Access</h1>
 <p>Quel service peut-on rejoindre depuis les zones résidentielles ?</p>
-<label>Analyse<select id="view"><option value="points">Points résidentiels</option><option value="districts">Quartiers · population INSEE</option></select></label>
+<label>Analyse<select id="view"><option value="points">Points résidentiels</option><option value="districts">Quartiers · population INSEE</option><option value="live">Bus Citéa en direct</option></select></label>
+<div id="tracking" hidden>
+<section aria-live="polite"><strong id="total">—</strong>bus localisés<small id="extra"></small><small id="stamp"></small></section>
+<small>Valence Romans Mobilités · Bus Citéa en direct. Positions reçues depuis moins de 3 minutes. Cette vue ne modifie pas les temps de trajet théoriques.</small>
+<p><label>Ligne ou bus<input type="search" id="find" placeholder="Rechercher dans la liste"></label></p>
+<div id="vehicles"></div></div>
+<div id="analysis">
 <label>Déplacement<select id="mode"><option value="bus">Marche + bus direct ou marche seule</option><option value="walk">Marche seule</option></select></label>
 <label id="schedule">Lundi 14 décembre 2026 · départ<select id="hour"><option value="8">08 h 00</option><option value="12" selected>12 h 00</option><option value="17">17 h 00</option></select></label>
 <label>Service<select id="kind"><option value="pharmacy">Pharmacie</option><option value="school">Établissement scolaire</option><option value="supermarket" selected>Supermarché</option></select></label>
@@ -34,16 +42,29 @@ button:hover,button:focus-visible{background:#edf6ef;border-color:#00776a}
 <div id="ranking"></div></div>
 <div id="points"><small><i style="background:#068674"></i>Dans le délai à pied<br><i style="background:#c95130"></i>Au-delà du délai<br><i style="background:#7547b4"></i>Dans le délai grâce au bus<br><i style="background:#243460"></i>Service cartographié</small>
 <p>Horaires théoriques Citéa · Valence Romans Mobilités. Attente incluse, sans correspondance. Survolez un point pour comparer les temps.</p><p>Un point par zone résidentielle. Estimations à 4,8 km/h, sans pondération par population. Les services hors commune sont exclus.</p>
-</div><footer>Prototype indépendant · 12 décembre 2026<br>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ODbL</footer></aside>
+</div></div><footer>Prototype indépendant · 12 décembre 2026<br>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ODbL</footer></aside>
 <div id="map" aria-label="Carte de Valence"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="districts.js"></script>
+<script src="live.js"></script><script src="buses.js"></script><script src="tracking.js"></script>
 <script>
 const map=L.map('map').setView([44.925,4.91],12)
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',maxZoom:19}).addTo(map)
 const layer=L.layerGroup().addTo(map)
 const el=id=>document.getElementById(id)
 function tip(text){const span=document.createElement('span');span.textContent=text;return span}
+const showTracking=tracking('buses',map)
+const view=el('view')
+if(location.hash==='#live')view.value='live'
+let redraw=()=>{}
+function changeView(){
+  layer.clearLayers()
+  map.setView([44.925,4.91],12)
+  showTracking(view.value==='live')
+  if(view.value!=='live')redraw()
+}
+view.onchange=changeView
+changeView()
 Promise.all(['data.json','transit.json','census.geojson','equity.json'].map(url=>fetch(url).then(r=>r.json()))).then(([data,transit,census,samples])=>{
 
   function draw(){
@@ -83,8 +104,8 @@ Promise.all(['data.json','transit.json','census.geojson','equity.json'].map(url=
     el('result').innerHTML='<strong>'+count+' / '+data.origins.length+'</strong>points à '+limit+' min ou moins'
     if(bus)el('result').innerHTML+='<small>+'+gained+' grâce au bus · Bus plus rapide pour '+faster+' points</small>'
   }
-  document.querySelectorAll('select').forEach(s=>s.onchange=draw)
-  el('view').onchange=()=>{map.setView([44.925,4.91],12);draw()}
-  draw()
+  document.querySelectorAll('#analysis select').forEach(s=>s.onchange=draw)
+  redraw=draw
+  if(view.value!=='live')draw()
 }).catch(()=>el('result').textContent='Données indisponibles. Lancez le serveur local.')
 </script></html>

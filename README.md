@@ -14,7 +14,7 @@ The bundled city.graphml.gz comes from [Valence Fresh](https://github.com/Gregoi
 
 Run `python -m http.server 8101 --bind 127.0.0.1` from this checkout and open http://127.0.0.1:8101/.
 
-The static dashboard uses Leaflet from unpkg and OpenStreetMap basemap tiles, so the browser needs internet. No paid API or LLM is required. Serve only index.html, districts.js, data.json, census.geojson, equity.json and transit.json if hosting publicly.
+The static dashboard uses Leaflet from unpkg and OpenStreetMap basemap tiles, so the browser needs internet. No paid API or LLM is required. Serve only index.html, valence.geojson, live.js, tracking.js, buses.js, districts.js, data.json, census.geojson, equity.json and transit.json if hosting publicly.
 
 ## Rebuild and test
 
@@ -79,3 +79,9 @@ node test_districts.js
 ```
 
 The census builder checks observation status, uniqueness and code coverage. The equity builder reuses transit.py with new origins. Deploy the matching snapshot files together. Review counts, calendar validity and changes to the reference results before accepting an update.
+
+## Live Citéa buses
+
+Open `/#live` or choose the live bus view. Search for a line or bus and select a result to centre the map. [Valence Romans Mobilités vehicle positions](https://proxy.transport.data.gouv.fr/resource/citea-valence-gtfs-rt-vehicle-position) are read as GTFS Realtime in the browser. The total counts reported positions within the city less than three minutes old, using the feed timestamp when a vehicle timestamp is missing. Zero means no qualifying reports. The scheduled travel estimates remain independent.
+
+The live view checks every 30 seconds while visible. Times use Europe/Paris. On a failed refresh, the last recent feed is flagged until it expires. A dash indicates unavailable data.
